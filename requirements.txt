@@ -1,0 +1,637 @@
+python-telegram-bot==20.7
+
+
+
+
+
+
+
+
+
+
+import json
+import os
+import urllib.request
+import urllib.parse
+import time
+
+# =========================
+# CONFIG
+# =========================
+BOT_TOKEN = os.environ.get("8940915938:AAGP1my_Y73gSoCYh8V8Ve2u3VJqQ3ODM-U", "")
+API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}/"
+BOT_USERNAME = ""
+
+ADMIN_ID = 8470074722
+
+VIDEO = "https://files.catbox.moe/2io9c6.mp4"
+
+owners = [ADMIN_ID]
+premium_users = []
+all_users = set()
+banned_users = set()
+
+start_time = time.time()
+
+# =========================
+# SEND MESSAGE
+# =========================
+def send_message(chat_id, text, buttons=None):
+    url = API_URL + "sendMessage"
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "Markdown"
+    }
+    if buttons:
+        payload["reply_markup"] = json.dumps({
+            "inline_keyboard": buttons
+        })
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req)
+    except Exception as e:
+        print("[ERROR send_message]", e)
+
+# =========================
+# SEND VIDEO
+# =========================
+def send_video(chat_id, video_url, caption="", buttons=None):
+    url = API_URL + "sendVideo"
+    payload = {
+        "chat_id": chat_id,
+        "video": video_url,
+        "caption": caption,
+        "parse_mode": "Markdown"
+    }
+    if buttons:
+        payload["reply_markup"] = json.dumps({
+            "inline_keyboard": buttons
+        })
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req)
+    except Exception as e:
+        print("[ERROR send_video]", e)
+
+# =========================
+# GET UPDATES
+# =========================
+def get_updates(offset=None):
+    url = API_URL + "getUpdates"
+    if offset:
+        url += f"?offset={offset}"
+    try:
+        with urllib.request.urlopen(url, timeout=30) as res:
+            return json.loads(res.read().decode("utf-8"))
+    except:
+        return {}
+
+# =========================
+# SEND DOCUMENT
+# =========================
+def send_document(chat_id, file_url, caption=""):
+    url = API_URL + "sendDocument"
+    payload = {
+        "chat_id": chat_id,
+        "document": file_url,
+        "caption": caption,
+        "parse_mode": "Markdown"
+    }
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=30)
+    except Exception as e:
+        print("[ERROR send_document]", e)
+
+# =========================
+# DOWNLOAD TIKTOK (NO WATERMARK)
+# =========================
+def download_tiktok(tiktok_url):
+    api_url = "https://www.tikwm.com/api/"
+    form_data = urllib.parse.urlencode({"url": tiktok_url, "hd": "1"}).encode("utf-8")
+    req = urllib.request.Request(
+        api_url,
+        data=form_data,
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "Mozilla/5.0"
+        }
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as res:
+            r = json.loads(res.read().decode("utf-8"))
+            if r.get("code") == 0 and r.get("data"):
+                return r["data"].get("hdplay") or r["data"].get("play")
+    except Exception as e:
+        print("[ERROR download_tiktok]", e)
+    return None
+
+# =========================
+# GET BOT USERNAME
+# =========================
+def get_bot_username():
+    url = API_URL + "getMe"
+    try:
+        with urllib.request.urlopen(url, timeout=10) as res:
+            r = json.loads(res.read().decode("utf-8"))
+            return r["result"].get("username", "")
+    except:
+        return ""
+
+# =========================
+# UPTIME
+# =========================
+def uptime():
+    s = int(time.time() - start_time)
+    d = s // 86400
+    s %= 86400
+    h = s // 3600
+    s %= 3600
+    m = s // 60
+    s %= 60
+    return f"{d}d {h}h {m}m {s}s"
+
+# =========================
+# HANDLE UPDATE
+# =========================
+def handle_update(update):
+
+    if "message" in update:
+
+        chat_id = update["message"]["chat"]["id"]
+        text = update["message"].get("text", "")
+
+        # BAN CHECK
+        if chat_id in banned_users:
+            send_message(chat_id, "⛔ You are banned from using this bot.")
+            return
+
+        # TRACK USER
+        is_new_user = chat_id not in all_users
+        all_users.add(chat_id)
+
+        # =========================
+        # START
+        # =========================
+        if text == "/start":
+            buttons = [
+                [
+                    {"text": "⛔ BAN CENTER", "callback_data": "ban"},
+                    {"text": "✅ UNBAN CENTER", "callback_data": "unban"}
+                ],
+                [{"text": "🛠 PANEL", "callback_data": "panel"}],
+                [{"text": "📊 STATS", "callback_data": "stats"}],
+                [{"text": "📚 HELP", "callback_data": "help"}]
+            ]
+            caption = f"""
+⚜️WELCOME TO KAIRO KING SYSTEM ⚜️
+
+👤 User : {chat_id}
+⏳ Uptime : {uptime()}
+👑 Owners : {len(owners)}
+⭐ Premium : {len(premium_users)}
+
+━━━━━━━━━━━━━━━━━━
+
+🤖: *sʏsᴛᴇᴍ sᴛᴀᴛᴜs* : ᴏɴʟɪɴᴇ
+🔰: *sᴇᴇᴄᴜʀɪᴛʏ* : ᴀᴄᴛɪᴠᴇ 
+⚙️: *ᴍᴏᴅᴇʀᴀᴛɪᴏɴ* : ᴇɴᴀʙʟᴇᴅ
+👤: *ᴅᴇᴠᴇʟᴏᴘᴇʀ* : benoirxkairo
+ 🤖  *Version:* 2.0
+🧸 *Status:* Online 24/7
+
+🤖 KAIRO KING BOT"""
+         (chat_id, VIDEO, caption, buttons)
+
+            if is_new_user and chat_id != ADMIN_ID:
+                send_message(ADMIN_ID, f"🆕 *New user joined!*\n\n🪪 ID: `{chat_id}`\n👥 Total Users: {len(all_users)}")
+
+        # =========================
+        # BROADCAST (ADMIN ONLY)
+        # =========================
+        elif text.startswith("/broadcast ") and chat_id == ADMIN_ID:
+            msg = text[len("/broadcast "):]
+            success = 0
+            failed = 0
+            for uid in all_users:
+                try:
+                    send_message(uid, msg)
+                    success += 1
+                except:
+                    failed += 1
+            send_message(chat_id, f"📣 Broadcast done!\n✅ Sent: {success}\n❌ Failed: {failed}")
+
+        elif text == "/broadcast" and chat_id == ADMIN_ID:
+            send_message(chat_id, "📣 Usage: /broadcast <
+*Hello, how are you? Sorry, the* *broadcast feature is not working properly at the moment. Please be patient and wait for the next updates😊💬*>")
+
+        elif text.startswith("/broadcast") and chat_id != ADMIN_ID:
+            send_message(chat_id, "⛔ You are not authorized to use this command.")
+
+        # =========================
+        # PANEL (ADMIN ONLY)
+        # =========================
+        elif text == "/panel" and chat_id == ADMIN_ID:
+            panel_buttons = [
+                [
+                    {"text": "👥 Users", "callback_data": "panel_users"},
+                    {"text": "📊 Stats", "callback_data": "panel_stats"}
+                ],
+                [
+                    {"text": "⭐ Premium List", "callback_data": "panel_premium"},
+                    {"text": "⛔ Ban List", "callback_data": "panel_bans"}
+                ],
+                [{"text": "📣 Broadcast", "callback_data": "panel_broadcast"}]
+            ]
+            send_message(chat_id, f"🛠 *𝗞𝗔𝗜𝗥𝗢 𝗞𝗜𝗡𝗚 𝗣𝗔𝗡𝗘𝗟* 🤖\n\n👥 Users: {len(all_users)}\n⭐ Premium: {len(premium_users)}\n⛔ Banned: {len(banned_users)}\n⏳ Uptime: {uptime()}", panel_buttons)
+
+        elif text == "/panel" and chat_id != ADMIN_ID:
+            send_message(chat_id, "⛔ You are not authorized to use this command.")
+
+        # =========================
+        # STATS
+        # =========================
+        elif text == "/stats":
+            send_message(chat_id, f"📊 *KAIRO KING STATS*\n\n⏳ Uptime: {uptime()}\n👥 Total Users: {len(all_users)}")
+
+        # =========================
+        # PING
+        # =========================
+        elif text == "/ping":
+            send_message(chat_id, "🏓 Pong! KAIRO KING BOT is online ✅")
+
+        # =========================
+        # ID
+        # =========================
+        elif text == "/id":
+            send_message(chat_id, f"🪪 Your Telegram ID:\n`{chat_id}`")
+
+        # =========================
+        # TIKTOK DOWNLOAD (NO WATERMARK)
+        # =========================
+        elif text.startswith("/tiktok "):
+            tiktok_url = text.split(" ", 1)[1].strip()
+            send_message(chat_id, "⏳ Downloading TikTok video, please wait...")
+            video_url = download_tiktok(tiktok_url)
+            if video_url:
+                send_video(chat_id, video_url, "✅ TikTok video — no watermark 🎬\n💠 KAIRO KING BOT")
+            else:
+                send_message(chat_id, "❌ Failed to download. Make sure the TikTok link is valid and public.")
+
+        elif text == "/tiktok":
+            send_message(chat_id, "🎵 Usage: `/tiktok <TikTok link>`\n\nExample:\n`/tiktok https://vm.tiktok.com/xxxxx`")
+
+        # =========================
+        # GET FILE FROM LINK
+        # =========================
+        elif text.startswith("/getfile "):
+            file_url = text.split(" ", 1)[1].strip()
+            send_message(chat_id, "⏳ Fetching file from link, please wait...")
+            try:
+                send_document(chat_id, file_url, "📁 Here is your file\n💠 KAIRO KING BOT")
+            except:
+                send_message(chat_id, "❌ Failed to fetch file. Make sure the link is a direct file URL.")
+
+        elif text == "/getfile":
+            send_message(chat_id, "📁 Usage: `/getfile <direct file URL>`\n\nExample:\n`/getfile https://example.com/file.pdf`")
+
+        # =========================
+        # LINK
+        # =========================
+        elif text == "/link":
+            if BOT_USERNAME:
+                link = f"https://t.me/{BOT_USERNAME}"
+                send_message(chat_id, f"🔗 *Share KAIRO KING BOT*\n\n👇 Click the link below to start the bot:\n{link}\n\n💠 Share it with your friends!")
+            else:
+                send_message(chat_id, "❌ Could not retrieve bot link.")
+
+        # =========================
+        # ABOUT
+        # =========================
+        elif text == "/about":
+            send_message(chat_id, """⚜️ *KAIRO KING BOT*
+
+━━━━━━━━━━━━━━━━━━
+
+💠 A powerful Telegram bot system
+built for account management,
+security tools, and community control.
+
+👑 *Owner:* @benoirXkairo
+🛡️ *Version:* 1.0
+⚙️ *Status:* Online 24/7
+
+━━━━━━━━━━━━━━━━━━
+
+🤖 KAIRO KING SYSTEM""")
+
+        # =========================
+        # USERS (ADMIN ONLY)
+        # =========================
+        elif text == "/users" and chat_id == ADMIN_ID:
+            send_message(chat_id, f"👥 Total users: {len(all_users)}")
+
+        elif text == "/users" and chat_id != ADMIN_ID:
+            send_message(chat_id, "⛔ You are not authorized to use this command.")
+
+        # =========================
+        # ADD PREMIUM (ADMIN ONLY)
+        # =========================
+        elif text.startswith("/addpremium ") and chat_id == ADMIN_ID:
+            try:
+                target = int(text.split(" ", 1)[1].strip())
+                if target not in premium_users:
+                    premium_users.append(target)
+                    send_message(chat_id, f"⭐ User `{target}` added to premium.")
+                else:
+                    send_message(chat_id, f"ℹ️ User `{target}` is already premium.")
+            except:
+                send_message(chat_id, "❌ Usage: <urse>")
+
+        elif text == "/addpremium" and chat_id == ADMIN_ID:
+            send_message(chat_id, "❌ Usage: /addpremium < *Hello how are you? Sorry,* *the  admin premuin feature is* *not working properly at the* *moment. Please be patient and wait for the next update😊💬*>")
+
+        elif text.startswith("/addpremium") and chat_id != ADMIN_ID:
+            send_message(chat_id, "⛔ You are not authorized to use this command.")
+
+        # =========================
+        # REMOVE PREMIUM (ADMIN ONLY)
+        # =========================
+        elif text.startswith("/removepremium ") and chat_id == ADMIN_ID:
+            try:
+                target = int(text.split(" ", 1)[1].strip())
+                if target in premium_users:
+                    premium_users.remove(target)
+                    send_message(chat_id, f"🗑 User `{target}` removed from premium.")
+                else:
+                    send_message(chat_id, f"ℹ️ User `{target}` is not in the premium list.")
+            except:
+                send_message(chat_id, "❌ Usage: /removepremium <user_id>")
+
+        elif text == "/removepremium" and chat_id == ADMIN_ID:
+            send_message(chat_id, "❌ Usage: /removepremium <user_id>")
+
+        elif text.startswith("/removepremium") and chat_id != ADMIN_ID:
+            send_message(chat_id, "⛔ You are not authorized to use this command.")
+
+        # =========================
+        # LIST PREMIUM (ADMIN ONLY)
+        # =========================
+        elif text == "/listpremium" and chat_id == ADMIN_ID:
+            if premium_users:
+                user_list = "\n".join([f"⭐ `{uid}`" for uid in premium_users])
+                send_message(chat_id, f"⭐ *Premium Users ({len(premium_users)})*\n\n{user_list}")
+            else:
+                send_message(chat_id, "ℹ️ No premium users yet.")
+
+        elif text == "/listpremium" and chat_id != ADMIN_ID:
+            send_message(chat_id, "⛔ You are not authorized to use this command.")
+
+        # =========================
+        # BAN USER (ADMIN ONLY)
+        # =========================
+        elif text.startswith("/ban ") and chat_id == ADMIN_ID:
+            try:
+                target = int(text.split(" ", 1)[1].strip())
+                if target == ADMIN_ID:
+                    send_message(chat_id, "❌ You cannot ban yourself.")
+                elif target in banned_users:
+                    send_message(chat_id, f"ℹ️ User `{target}` is already banned.")
+                else:
+                    banned_users.add(target)
+                    send_message(chat_id, f"⛔ User `{target}` has been banned.")
+                    send_message(target, "⛔ You have been banned from this bot.")
+            except:
+                send_message(chat_id, "❌ Usage: /ban <user_id>")
+
+        elif text == "/ban" and chat_id == ADMIN_ID:
+            send_message(chat_id, "❌ Usage: /ban <user_id>")
+
+        elif text.startswith("/ban") and chat_id != ADMIN_ID:
+            send_message(chat_id, "⛔ You are not authorized to use this command.")
+
+        # =========================
+        # UNBAN USER (ADMIN ONLY)
+        # =========================
+        elif text.startswith("/unban ") and chat_id == ADMIN_ID:
+            try:
+                target = int(text.split(" ", 1)[1].strip())
+                if target in banned_users:
+                    banned_users.remove(target)
+                    send_message(chat_id, f"✅ User `{target}` has been unbanned.")
+                    send_message(target, "✅ You have been unbanned. You can use this bot again.")
+                else:
+                    send_message(chat_id, f"ℹ️ User `{target}` is not banned.")
+            except:
+                send_message(chat_id, "❌ Usage: /unban <user_id>")
+
+        elif text == "/unban" and chat_id == ADMIN_ID:
+            send_message(chat_id, "❌ Usage: /unban <user_id>")
+
+        elif text.startswith("/unban") and chat_id != ADMIN_ID:
+            send_message(chat_id, "⛔ You are not authorized to use this command.")
+
+        # =========================
+        # BAN LIST (ADMIN ONLY)
+        # =========================
+        elif text == "/banlist" and chat_id == ADMIN_ID:
+            if banned_users:
+                user_list = "\n".join([f"⛔ `{uid}`" for uid in banned_users])
+                send_message(chat_id, f"⛔ *Banned Users ({len(banned_users)})*\n\n{user_list}")
+            else:
+                send_message(chat_id, "ℹ️ No banned users.")
+
+        elif text == "/banlist" and chat_id != ADMIN_ID:
+            send_message(chat_id, "⛔ You are not authorized to use this command.")
+
+    elif "callback_query" in update:
+
+        chat_id = update["callback_query"]["message"]["chat"]["id"]
+        data = update["callback_query"]["data"]
+
+        # =========================
+        # BAN MESSAGE
+        # =========================
+        if data == "ban":
+            text = """
+📵 KAIRO KING • ACCOUNT RESTRICTION NOTICE...
+
+
+
+Hello WhatsApp Support Team 👋,
+I'm contacting you today 📩 to report the number (+509) ⚠️, which is spreading inappropriate 🚫 and dangerous content on the platform.
+
+https://www.whatsapp.com/contact/
+
+This account shares sexually explicit content 🔞 as well as messages with suggestive emojis 🥵👹🍑, which clearly violates the Community Guidelines 📜.
+https://faq.whatsapp.com/
+
+The situation is very concerning 😟, as this content can be seen by minors 👶🧒. User protection must be a top priority 🛡️⭐.
+https://www.whatsapp.com/security/
+
+For this reason, I request that you deactivate this account immediately ❗⚠️ to prevent any further dissemination of this content.
+https://faq.whatsapp.com/591452966006367/
+
+Please treat this request with priority and confirm the actions taken 📬.
+
+My WhatsApp number: +509_ _ _ _ 📱
+
+Awaiting your prompt reply 🙏.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Contact WhatsApp support and send them the ban text 😚       android@support.whatsapp.com
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔰 KAIRO KING SECURITY SYSTEM
+"""
+            send_message(chat_id, text)
+
+        # =========================
+        # UNBAN MESSAGE
+        # =========================
+        elif data == "unban":
+            text = """
+🤖 KAIRO KING • ACCESS RESTORED
+
+
+Hello WhatsApp support team 😢🙏
+
+I am contacting you with great sadness 💔😭 regarding the suspension of my account. I believe there has been a mistake or misunderstanding ⚠️😔.
+
+I respect the community guidelines 📜 and I had no ill intent 🙏😢. My account is very important to me 💬📱 as I have contacts, conversations, and personal information on it 💔.
+
+I humbly request that you please review my situation and reactivate my account as soon as possible 🙏😭.
+
+Here are the official links:
+https://faq.whatsapp.com/
+https://www.whatsapp.com/contact/
+https://www.whatsapp.com/security/
+
+My WhatsApp number: +[509xxxx] 📞
+
+Thank you so much for your understanding, patience, and help 😢💙🙏.
+
+Sincerely,
+[Your name] ✍️
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Contact WhatsApp support and send them the ban text 😚          smb@support.whatsapp
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔰 KAIRO KING RESTORE SYSTEM
+"""
+            send_message(chat_id, text)
+
+        # =========================
+        # PANEL
+        # =========================
+        elif data == "panel":
+            if chat_id != ADMIN_ID:
+                send_message(chat_id, "⛔ You are not authorized.")
+                return
+            panel_buttons = [
+                [
+                    {"text": "👥 Users", "callback_data": "panel_users"},
+                    {"text": "📊 Stats", "callback_data": "panel_stats"}
+                ],
+                [
+                    {"text": "⭐ Premium List", "callback_data": "panel_premium"},
+                    {"text": "⛔ Ban List", "callback_data": "panel_bans"}
+                ],
+                [{"text": "📣 Broadcast", "callback_data": "panel_broadcast"}]
+            ]
+            send_message(chat_id, f"🛠 *𝗞𝗔𝗜𝗥𝗢 𝗞𝗜𝗡𝗚 𝗣𝗔𝗡𝗘𝗟* 🤖\n\n👥 Users: {len(all_users)}\n⭐ Premium: {len(premium_users)}\n⛔ Banned: {len(banned_users)}\n⏳ Uptime: {uptime()}", panel_buttons)
+
+        elif data == "panel_users":
+            send_message(chat_id, f"👥 *Total Users:* {len(all_users)}")
+
+        elif data == "panel_stats":
+            send_message(chat_id, f"📊 *KAIRO KING STATS*\n\n⏳ Uptime: {uptime()}\n👥 Total Users: {len(all_users)}\n⭐ Premium: {len(premium_users)}\n⛔ Banned: {len(banned_users)}")
+
+        elif data == "panel_premium":
+            if premium_users:
+                user_list = "\n".join([f"⭐ `{uid}`" for uid in premium_users])
+                send_message(chat_id, f"⭐ *Premium Users ({len(premium_users)})*\n\n{user_list}")
+            else:
+                send_message(chat_id, "ℹ️ No premium users yet.")
+
+        elif data == "panel_bans":
+            if banned_users:
+                user_list = "\n".join([f"⛔ `{uid}`" for uid in banned_users])
+                send_message(chat_id, f"⛔ *Banned Users ({len(banned_users)})*\n\n{user_list}")
+            else:
+                send_message(chat_id, "ℹ️ No banned users.")
+
+        elif data == "panel_broadcast":
+            send_message(chat_id, "📣 To broadcast, use:\n`/*broadcast <Hello how are* *you? Sorry, the broadcast feature is not working properly at the moment. Please be patient and wait for the next update😊💬*>`")
+
+        # =========================
+        # STATS
+        # =========================
+        elif data == "stats":
+            send_message(chat_id, f"📊 *KAIRO KING STATS*\n\n⏳ Uptime: {uptime()}\n👥 Total Users: {len(all_users)}")
+
+        # =========================
+        # HELP
+        # =========================
+        elif data == "help":
+            send_message(chat_id, """📚 *KAIRO KING • COMMANDS*
+
+━━━━━━━━━━━━━━━━━━
+
+⚙️ *User Commands*
+/start — Welcome screen
+/stats — Show uptime & user count
+/ping — Check if bot is online
+/id — Show your Telegram user ID
+/link — Get shareable bot link
+/about — About this bot
+/tiktok <url> — Download TikTok (no watermark)
+/getfile <url> — Convert link to file
+
+━━━━━━━━━━━━━━━━━━
+
+👑 *Admin Commands*
+/panel — Open panel
+/users — Total user count
+/broadcast <msg> — Message all users
+/addpremium <id> — Add premium user
+/removepremium <id> — Remove premium user
+/listpremium — List all premium users
+/ban <id> — Ban a user
+/unban <id> — Unban a user
+/banlist — List all banned users
+
+━━━━━━━━━━━━━━━━━━
+
+⚙️ KAIRO KING BOT""")
+
+# =========================
+# RUN BOT
+# =========================
+def run_bot():
+    if not BOT_TOKEN:
+        print("[ERROR] BOT_TOKEN environment variable is not set!")
+        return
+
+    print("[INFO] KAIRO KING BOT started successfully")
+    global BOT_USERNAME
+    BOT_USERNAME = get_bot_username()
+    print(f"[INFO] Bot username: @{BOT_USERNAME}")
+    offset = None
+
+    while True:
+        updates = get_updates(offset)
+        if "result" in updates:
+            for u in updates["result"]:
+                offset = u["update_id"] + 1
+                handle_update(u)
+        time.sleep(1)
+
+if __name__ == "__main__":
+    run_bot()
+
+
+
